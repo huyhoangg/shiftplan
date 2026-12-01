@@ -41,8 +41,12 @@ export function Modal({
   const id = useId();
   useEffect(() => {
     const dialog = ref.current!;
+    const origin = document.activeElement;
     dialog.showModal();
-    return () => dialog.close();
+    return () => {
+      dialog.close();
+      if (origin instanceof HTMLElement && origin.isConnected) origin.focus();
+    };
   }, []);
   return (
     <dialog

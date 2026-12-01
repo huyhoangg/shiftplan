@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  AlertTriangle,
   CalendarDays,
   Check,
   CircleHelp,
@@ -134,6 +135,7 @@ export default function App() {
   ): Promise<boolean> {
     if (busy) return false;
     setBusy(true);
+    setToast("");
     setError("");
     setFormError("");
     try {
@@ -359,9 +361,17 @@ export default function App() {
           </div>
           <div className="topbar-actions">
             <span className="saved-state">
-              {busy ? (
+              {loading ? (
+                <>
+                  <LoaderCircle size={14} className="spin" /> Loading…
+                </>
+              ) : busy ? (
                 <>
                   <LoaderCircle size={14} className="spin" /> Saving…
+                </>
+              ) : error || formError ? (
+                <>
+                  <AlertTriangle size={14} /> Needs attention
                 </>
               ) : (
                 <>
