@@ -1,6 +1,6 @@
 # Product research
 
-Reviewed on 2026-12-01, before choosing the roster and scheduling design. These are documented product features; proposed adaptations remain undecided.
+Official documentation was reviewed on 2026-12-01, before the initial implementation. This is documentation-based evidence, not a completed hands-on product or manager-task study.
 
 ## Deputy
 
@@ -16,6 +16,8 @@ The [Automated Scheduling datasheet](https://legion.co/resources/datasheets/auto
 
 These are vendor descriptions. The sources do not disclose a complete optimization algorithm, fairness definition, score formula, or behavior when constraints make coverage impossible.
 
-## Pending design decisions
+## Current adaptations and limits
 
-After the design interview, record which ideas this implementation adopts and at least one deliberate difference, then include the required concise research note in the README. No product capability above is itself a requirement for this take-home.
+The current employee-by-week roster, per-person hours, separate demand view, and immediate validation/coverage feedback reflect the documented ideas above. The deliberate difference is to expose missing Staff-hours and Utilization separately rather than introduce an aggregate quality score; the throughput target is an explicit editable assumption rather than a forecasting claim.
+
+The visual palette, typography, and detailed layout were independently designed. Direct trial use, screen-by-screen comparison, and completed manager tasks in Deputy/Legion have not been established. The candidate explicitly deferred additional research and will add those findings separately. This remains a limitation for the complete assignment; it is not a blocker for the approved manual-product tickets. Further optimizer choices remain deferred to R&D.

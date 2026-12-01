@@ -2,7 +2,7 @@
 
 A local staff-scheduling product built with React, TypeScript, FastAPI, and SQLite. Manage a weekly roster, import transaction demand, and inspect coverage and workload as you edit.
 
-**Current milestone:** the manual scheduling product is implemented. Automatic scheduling and optimizer selection are deliberately deferred for a separate R&D pass. This is not yet the complete take-home submission.
+**Current milestone:** the manual scheduling product has been implemented and checked against [Spec #1](https://github.com/huyhoangg/shiftplan/issues/1). See the [acceptance evidence](docs/acceptance.md) and [demo walkthrough](docs/walkthrough.md). Automatic scheduling and optimizer selection are deliberately deferred for a separate R&D pass. This is not yet the complete take-home submission.
 
 ## Run locally
 
@@ -67,7 +67,7 @@ tests/                Domain, import, and API integration checks
 docs/                 Design discussion, ADRs, and product research
 ```
 
-The product has no dependency on an optimizer. A later scheduler can construct a plain Python problem, call a replaceable optimizer, pass its proposal through the existing validator and evaluator, and then persist it. See [scheduler design](docs/scheduler-design.md). There is no fake Generate action and no automatic scheduling endpoint in the current milestone.
+The product has no dependency on an optimizer. A later scheduler can construct a plain Python problem, call a replaceable optimizer, pass its proposal through the existing validator and evaluator, and then persist it. See [scheduler design](docs/scheduler-design.md). The optimizer interface is a design proposal, not an implemented extension mechanism. There is no automatic scheduling endpoint or Generate action in the current milestone.
 
 Remaining work for the full assignment: settle scheduling policies and objectives; implement and test the first optimizer adapter; connect automatic generation to the roster; finalize generation/replacement UX; and prepare the submission and live walkthrough.
 
@@ -77,7 +77,7 @@ Remaining work for the full assignment: settle scheduling policies and objective
 
 [Legion's labor optimization page](https://legion.co/products/labor-optimization/) also distinguishes labor planning from schedule generation. Its [automated scheduling datasheet](https://legion.co/resources/datasheets/automated-scheduling-datasheet/pdf/legion-automated-scheduling-datasheet-3/) describes edit warnings and schedule-quality dimensions such as coverage and compliance. We adopt immediate feedback on the consequences of manual changes and expose coverage and workload as separate measurements.
 
-Our deliberate difference is to show concrete missing staff-hours and weekly utilization rather than introduce an opaque aggregate schedule score. We use an editable transaction-to-staffing assumption rather than claim demand forecasting. Vendor documentation establishes the described features, not the vendors' exact algorithms or independent performance guarantees. See [research notes](docs/product-research.md).
+Our deliberate difference is to show concrete missing staff-hours and weekly utilization rather than introduce an opaque aggregate schedule score. We use an editable transaction-to-staffing assumption rather than claim demand forecasting. Vendor documentation establishes the described features, not the vendors' exact algorithms or independent performance guarantees. The current palette, typography, and detailed layout were independently designed. Direct use of those products and a completed manager-task walkthrough in them have not been established; the candidate will add that research separately. See [research notes](docs/product-research.md).
 
 ## Validation
 
@@ -88,15 +88,17 @@ npm run build
 
 The tests cover the provided CSV, malformed imports, zero denominators, the two ratio definitions, transactional cap/overlap rejection, reassignment, shift edits, schedule isolation, persistence, deletion, and concurrent attempts to exceed a weekly cap.
 
-For browser checks, start `npm run dev` in another terminal, then:
+For the acceptance browser suite:
 
 ```sh
 npx playwright install chromium
-npm run test:e2e
+npm run test:browser
 ```
 
-The browser script creates and deletes its own test schedule; it does not change an existing user's roster. Screenshots are saved under ignored `artifacts/`.
+The acceptance runner starts and stops its own application on ports 5174/8002 with a fresh SQLite database under ignored `artifacts/`. It refuses to reuse an existing server. Its empty-workspace test clears only that owned test database. Failure screenshots/traces are saved under ignored `test-results/`.
+
+The original smoke script remains available as `npm run test:e2e` against an already-running development server. It creates and deletes its own test Schedule. Prefer `npm run test:browser` for isolated acceptance checks.
 
 ## AI assistance
 
-AI assistance was used to extract requirements, research the two products, draft design documents, and implement the product and tests. Verification includes backend integration tests, a TypeScript production build, and browser workflow checks. The candidate chose a Python backend for interview familiarity and explicitly deferred optimizer implementation to a separate R&D pass. Before submission, the candidate should review the code and update this note with what they personally verified, changed, or rejected.
+AI assistance produced the initial manual product before the formal spec, then helped synthesize the spec/tickets and verify the existing implementation. Agent verification used real SQLite HTTP tests, Chromium workflows, a production build, and independent Standards/Spec reviews; review findings led to regressions and fixes for malformed CSV weekdays and keyboard focus after reassignment. The candidate chose Python over a client-only implementation, deferred optimizer work, and retained ownership of additional Deputy/Legion research. Personal code review and interview rehearsal by the candidate are not claimed here; this note should be updated after those activities.
