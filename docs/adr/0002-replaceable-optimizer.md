@@ -1,0 +1,3 @@
+# Keep the optimizer behind a domain interface
+
+The scheduler must support replacing the optimization algorithm without changing the frontend, HTTP endpoints, or persistence model. We will give the optimizer a plain Python scheduling problem and receive proposed assignments through a small interface; problem construction, authoritative constraint validation, schedule evaluation, and persistence stay outside the optimizer. Compared with letting the optimizer read database models and save results directly, this requires explicit translation and validation, but keeps algorithm-specific libraries and representations inside their adapters.

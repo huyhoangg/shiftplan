@@ -1,0 +1,102 @@
+# Shiftplan
+
+A local staff-scheduling product built with React, TypeScript, FastAPI, and SQLite. Manage a weekly roster, import transaction demand, and inspect coverage and workload as you edit.
+
+**Current milestone:** the manual scheduling product is implemented. Automatic scheduling and optimizer selection are deliberately deferred for a separate R&D pass. This is not yet the complete take-home submission.
+
+## Run locally
+
+Requires Python 3.10+ and Node.js 22.12+ (Node 24 recommended).
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.lock.txt
+npm ci
+npm run dev
+```
+
+Open **http://127.0.0.1:5173**. The command starts Vite on port 5173 and FastAPI on port 8000. Press Ctrl+C to stop both. The API reference is at http://127.0.0.1:8000/docs.
+
+For a single-server production preview:
+
+```sh
+npm run build
+.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000. Start the Python server after building so it picks up the static frontend.
+
+On first start, the app creates `data/shiftplan.db` with eight people, morning/evening shifts, the supplied transaction report, and a **hand-authored** 36-assignment demo roster. It has 288 staff-hours and meets every imported hourly staffing target. This fixture is not output from an optimizer. Changes survive refreshes and server restarts; deleting the demo does not cause it to reappear. Use `SHIFTPLAN_DB=/absolute/path/demo.db` to select another database.
+
+## Product workflows
+
+- Create, rename, switch, and delete independent schedules.
+- Add, edit, and remove staff with their weekly hour limits.
+- Add and edit shift definitions, including their hours and display colors.
+- Assign a shift from an empty roster cell, or click an existing assignment to change its person, day, or shift, or remove it.
+- Upload a CSV, load the supplied sample, adjust the staffing target, and inspect hourly demand and coverage.
+- Review per-person utilization, daily totals, weekly totals, and the two distinct transaction/staff-hour ratios.
+- Export assignments as a CSV.
+
+Roster changes are saved by the backend. Removing a person or shift removes its associated assignments, with confirmation. Clearing a roster preserves people, demand, and shift definitions. Schedules do not share those records.
+
+## Current business rules and assumptions
+
+- A schedule is a reusable Monday–Sunday template, not a dated calendar week. CSV dates are ignored; weekday labels determine order.
+- Shifts begin and end on whole hours within the same day, using half-open intervals: `[07:00, 15:00)` and `[15:00, 23:00)` are adjacent and do not overlap.
+- Multiple non-overlapping shifts in one day are allowed. A daily limit, rest rules, breaks, availability, and skills are not modeled in this milestone.
+- Weekly maximum hours and overlapping assignments are hard constraints. Manual assignment changes, shift-time edits, and lower weekly limits are rejected if they would invalidate the current roster. Rejections leave the previous data intact.
+- Demand shortfalls are warnings. Removing coverage or raising staffing requirements is allowed and immediately changes the displayed shortfall.
+- The provisional staffing target is **20 transactions per staff-hour**, adjustable per schedule. Each imported hour requires `max(1, ceil(transactions / target))` staff. This is a transparent demo assumption, not an empirically calibrated productivity claim; its final policy can be revisited with scheduler R&D.
+- Imported rows define open hours and must be consecutive. The importer accepts UTF-8 with/without BOM, the supplied date-range preamble, weekday ordering variations, and whole-hour labels such as `7am` and `07:00`. Every hour must have all seven non-negative integer transaction counts. Invalid input does not replace existing demand.
+- Work outside imported open hours still counts toward weekly limits and staff-hours. For reporting, transactions and required staffing outside those hours are zero. Without any imported demand, transaction ratios and coverage are displayed as unavailable.
+
+Coverage is `sum(min(assigned, required)) / sum(required)` across day/hour cells. Its shortfall is measured in missing staff-hours; extra coverage at one hour does not cancel a shortage at another.
+
+The **overall ratio** is total imported transactions divided by total scheduled staff-hours. The **mean hourly ratio** is the unweighted arithmetic mean of `transactions / assigned staff` over staffed day/hour cells. Unstaffed cells are excluded from that mean, and zero denominators yield no ratio. Utilization is assigned hours divided by the person's weekly maximum.
+
+## Code layout and scheduler follow-up
+
+```text
+src/                  React product screens and HTTP client
+backend/app.py        HTTP routes and transaction orchestration
+backend/db.py         SQLite persistence and demo fixture
+backend/domain.py     Pure shared roster validation and evaluation
+backend/csv_import.py CSV normalization and diagnostics
+tests/                Domain, import, and API integration checks
+docs/                 Design discussion, ADRs, and product research
+```
+
+The product has no dependency on an optimizer. A later scheduler can construct a plain Python problem, call a replaceable optimizer, pass its proposal through the existing validator and evaluator, and then persist it. See [scheduler design](docs/scheduler-design.md). There is no fake Generate action and no automatic scheduling endpoint in the current milestone.
+
+Remaining work for the full assignment: settle scheduling policies and objectives; implement and test the first optimizer adapter; connect automatic generation to the roster; finalize generation/replacement UX; and prepare the submission and live walkthrough.
+
+## Research: Deputy and Legion
+
+[Deputy's scheduling walkthrough](https://help.deputy.com/hc/en-au/articles/5824879633551-Try-a-Smart-Scheduling-exercise-with-our-sample-data) separates staffing requirements derived from demand, creation of shifts, and assignment of eligible people. Its [schedule overview](https://help.deputy.com/hc/en-au/articles/4688713423759-Schedule-overview) includes employee views and per-person totals. We adopt the employee-by-week roster, visible working-hour totals, and a separate demand view. The planned scheduler separation follows the same useful distinction between determining staffing needs and choosing people; the automatic steps remain deferred.
+
+[Legion's labor optimization page](https://legion.co/products/labor-optimization/) also distinguishes labor planning from schedule generation. Its [automated scheduling datasheet](https://legion.co/resources/datasheets/automated-scheduling-datasheet/pdf/legion-automated-scheduling-datasheet-3/) describes edit warnings and schedule-quality dimensions such as coverage and compliance. We adopt immediate feedback on the consequences of manual changes and expose coverage and workload as separate measurements.
+
+Our deliberate difference is to show concrete missing staff-hours and weekly utilization rather than introduce an opaque aggregate schedule score. We use an editable transaction-to-staffing assumption rather than claim demand forecasting. Vendor documentation establishes the described features, not the vendors' exact algorithms or independent performance guarantees. See [research notes](docs/product-research.md).
+
+## Validation
+
+```sh
+.venv/bin/python -m pytest -q
+npm run build
+```
+
+The tests cover the provided CSV, malformed imports, zero denominators, the two ratio definitions, transactional cap/overlap rejection, reassignment, shift edits, schedule isolation, persistence, deletion, and concurrent attempts to exceed a weekly cap.
+
+For browser checks, start `npm run dev` in another terminal, then:
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+The browser script creates and deletes its own test schedule; it does not change an existing user's roster. Screenshots are saved under ignored `artifacts/`.
+
+## AI assistance
+
+AI assistance was used to extract requirements, research the two products, draft design documents, and implement the product and tests. Verification includes backend integration tests, a TypeScript production build, and browser workflow checks. The candidate chose a Python backend for interview familiarity and explicitly deferred optimizer implementation to a separate R&D pass. Before submission, the candidate should review the code and update this note with what they personally verified, changed, or rejected.
