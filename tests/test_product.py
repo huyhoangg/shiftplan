@@ -11,12 +11,6 @@ from backend.domain import evaluate_roster
 SAMPLE = Path(__file__).resolve().parent.parent / "sample_transaction_interview.csv"
 
 
-@pytest.fixture
-def client(tmp_path):
-    with TestClient(create_app(str(tmp_path / "product.db"), seed=False)) as client:
-        yield client
-
-
 def setup_roster(client, limit=40):
     schedule = client.post("/api/schedules", json={"name": "Test store"}).json()
     base = f"/api/schedules/{schedule['id']}"

@@ -8,3 +8,5 @@ data/
 .DS_Store
 artifacts/
 *.tsbuildinfo
+test-results/
+playwright-report/
