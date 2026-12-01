@@ -136,7 +136,7 @@ export function Stat({
   tone?: string;
 }) {
   return (
-    <div className="stat">
+    <div className="stat" role="group" aria-label={label}>
       <div className="stat-top">
         <span>{label}</span>
         <span className={`stat-icon ${tone}`}>
