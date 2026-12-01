@@ -138,8 +138,8 @@ export function Demand({
             </button>
           </div>
           <p>
-            Required staff = rounded-up transactions ÷ target, with at least one
-            person per open hour.
+            This is an adjustable planning assumption. Divide transactions by
+            this target and round up, with at least one person per open hour.
           </p>
         </form>
       </div>
