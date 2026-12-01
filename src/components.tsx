@@ -31,11 +31,13 @@ export function Modal({
   description,
   children,
   onClose,
+  fallbackFocusId,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
   onClose: () => void;
+  fallbackFocusId?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -45,9 +47,20 @@ export function Modal({
     dialog.showModal();
     return () => {
       dialog.close();
-      if (origin instanceof HTMLElement && origin.isConnected) origin.focus();
+      const replacement =
+        origin instanceof HTMLElement && origin.id
+          ? document.getElementById(origin.id)
+          : null;
+      const fallback = fallbackFocusId
+        ? document.getElementById(fallbackFocusId)
+        : null;
+      const target =
+        origin instanceof HTMLElement && origin.isConnected
+          ? origin
+          : replacement || fallback;
+      if (target instanceof HTMLElement) target.focus();
     };
-  }, []);
+  }, [fallbackFocusId]);
   return (
     <dialog
       ref={ref}

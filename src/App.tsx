@@ -577,6 +577,11 @@ export default function App() {
       {editor && (
         <Modal
           title={editorTitle}
+          fallbackFocusId={
+            editor.kind === "assignment" && editor.value
+              ? `assign-${editor.value.staff_id}-${editor.value.weekday}`
+              : undefined
+          }
           description={
             editor.kind === "assignment"
               ? "Weekly limits and overlapping shifts are checked before saving."

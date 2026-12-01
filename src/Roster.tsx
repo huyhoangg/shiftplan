@@ -296,6 +296,7 @@ export function Roster({
                                 return (
                                   <button
                                     key={item.id}
+                                    id={`assignment-${item.id}`}
                                     disabled={busy}
                                     className={`shift-tile ${shift.color}`}
                                     onClick={() =>
@@ -317,6 +318,7 @@ export function Roster({
                                 );
                               })}
                               <button
+                                id={`assign-${person.id}-${dayIndex}`}
                                 className={`add-cell ${items.length ? "has-shift" : ""}`}
                                 disabled={busy || !schedule.shifts.length}
                                 onClick={() => onAssign(person.id, dayIndex)}

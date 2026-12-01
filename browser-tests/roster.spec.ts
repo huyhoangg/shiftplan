@@ -140,6 +140,12 @@ test("add busy Saturday cover, replace an absent person, and remove the cover", 
       exact: true,
     }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Edit Binh, Saturday, Morning",
+      exact: true,
+    }),
+  ).toBeFocused();
   await page
     .getByRole("button", { name: "Edit Binh, Saturday, Morning", exact: true })
     .click();
@@ -152,4 +158,10 @@ test("add busy Saturday cover, replace an absent person, and remove the cover", 
   await expect(
     page.getByText("210 staff-hours still needed", { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Assign shift to Binh on Saturday",
+      exact: true,
+    }),
+  ).toBeFocused();
 });
