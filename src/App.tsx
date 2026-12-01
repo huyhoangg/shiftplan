@@ -478,7 +478,7 @@ export default function App() {
               )}
               {page === "demand" && (
                 <Demand
-                  key={`${schedule.id}-${schedule.transactions_per_staff_hour}`}
+                  key={schedule.id}
                   schedule={schedule}
                   busy={busy}
                   onUpload={(file) => void upload(file)}

@@ -64,6 +64,9 @@ test("upload demand, recover from errors, and change its planning assumption", a
     "Staffing target updated",
   );
   await expect(
+    page.getByTitle("1 assigned, 1 required", { exact: true }),
+  ).toBeVisible();
+  await expect(
     page.getByRole("button", { name: "Apply", exact: true }),
   ).toBeDisabled();
   current = await (await request.get(`/api/schedules/${schedule.id}`)).json();

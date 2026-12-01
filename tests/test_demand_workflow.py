@@ -37,6 +37,7 @@ def test_variant_report_and_target_change_preserve_assignments(client, roster):
 
 @pytest.mark.parametrize("content", [
     b"not a header",
+    b"Hour,Money,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday\n7am,1,2,3,4,5,6,7",
     b"Hour,Mon,Tue,Wed,Thu,Fri,Sat,Mon\n7am,1,2,3,4,5,6,7",
     (HEADER + "7am,1,2,3,4,5,6\n").encode(),
     (HEADER + "7am,1,2,-1,4,5,6,7\n").encode(),

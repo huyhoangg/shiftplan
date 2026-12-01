@@ -5,6 +5,7 @@ import io
 import re
 
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+FULL_DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
 class ImportProblem(ValueError):
@@ -39,7 +40,12 @@ def parse_demand(content: bytes) -> list[dict]:
     for index, row in enumerate(rows):
         if len(row) != 8:
             continue
-        labels = [cell.strip()[:3].title() for cell in row[1:]]
+        # Recognize the complete weekday token, allowing a following date label.
+        tokens = [re.match(r"([a-z]+)(?=$|[\s,./-])", cell.strip(), re.I) for cell in row[1:]]
+        labels = []
+        for token in tokens:
+            name = token.group(1).title() if token else ""
+            labels.append(DAYS[FULL_DAYS.index(name)] if name in FULL_DAYS else name)
         if all(label in DAYS for label in labels):
             if len(set(labels)) != 7:
                 raise ImportProblem("The header must contain each weekday exactly once.")
