@@ -173,6 +173,13 @@ function ProposalView({ proposal }: { proposal: Proposal }) {
           : "Feasible proposal · optimality not proven"}
         {" · "}Solved in {number(proposal.solve_seconds)}s
       </p>
+      {proposal.status === "feasible" && (
+        <p>
+          {proposal.termination === "time_limit"
+            ? "The solver reached its configured time limit."
+            : "Search ended before all objectives were proven."}
+        </p>
+      )}
       <p>
         Target: {schedule.transactions_per_staff_hour} transactions per
         staff-hour.

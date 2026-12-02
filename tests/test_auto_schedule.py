@@ -284,3 +284,47 @@ def test_fairness_matches_independent_enumeration_of_small_week(small_week, clie
     proposal = client.post(f'{base}/auto-schedule').json()
     actual = fairness([p['hours'] for p in proposal['summary']['per_staff']])
     assert actual == optimum
+
+
+def test_older_generation_cannot_replace_a_newer_reviewed_preview(small_week, client):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event, Lock
+    base = small_week
+    client.post(f'{base}/staff', json={'name': 'An', 'max_hours': 8})
+    upload(client, base, ['7am,0,0,0,0,0,0,0'])
+    entered, release = Event(), Event()
+    lock = Lock()
+    class DelayedOptimizer:
+        calls = 0
+        def optimize(self, problem):
+            with lock:
+                self.calls += 1
+                first = self.calls == 1
+            if first:
+                entered.set()
+                assert release.wait(5)
+            return OptimizationResult((), 'feasible', 'search_stopped')
+    client.app.state.optimizer = DelayedOptimizer()
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        older = executor.submit(client.post, f'{base}/auto-schedule')
+        try:
+            assert entered.wait(5)
+            newer = client.post(f'{base}/auto-schedule').json()
+        finally:
+            release.set()
+        older.result()
+    assert client.post(f'{base}/auto-schedule/apply', json={'proposal_id': newer['id']}).status_code == 200
+
+
+def test_generation_replaces_manual_choices_only_after_apply(small_week, client):
+    base = small_week
+    state = client.post(f'{base}/staff', json={'name': 'An', 'max_hours': 1}).json()
+    upload(client, base, ['7am,0,0,0,0,100,0,0'])
+    saved = client.post(f'{base}/assignments', json={
+        'staff_id': state['staff'][0]['id'], 'shift_id': state['shifts'][0]['id'], 'weekday': 0,
+    }).json()
+    proposal = client.post(f'{base}/auto-schedule').json()
+    assert proposal['schedule']['assignments'][0]['weekday'] == 4
+    assert client.get(base).json() == saved
+    applied = client.post(f'{base}/auto-schedule/apply', json={'proposal_id': proposal['id']}).json()
+    assert applied['assignments'] == proposal['schedule']['assignments']

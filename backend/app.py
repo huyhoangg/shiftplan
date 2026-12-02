@@ -29,6 +29,7 @@ def create_app(database_path: str | None = None, seed: bool = True, optimizer=No
     app = FastAPI(title="Shiftplan", version="0.1.0", lifespan=lifespan)
     app.state.optimizer = optimizer if optimizer is not None else CpSatOptimizer()
     proposals = {}
+    latest_generation = {}
     proposal_lock = Lock()
 
     def fingerprint(value):
@@ -213,14 +214,19 @@ def create_app(database_path: str | None = None, seed: bool = True, optimizer=No
         value = schedule(db, schedule_id)
         snapshot = fingerprint(value)
         db.rollback()
+        proposal_id = identifier()
+        with proposal_lock:
+            latest_generation[schedule_id] = proposal_id
         try:
             proposal = generate_proposal(value, app.state.optimizer)
         except SchedulingFailure as exc:
             raise HTTPException(422, str(exc)) from exc
         except Exception as exc:
             raise HTTPException(503, "Auto-schedule could not complete. Try again. Your saved roster was preserved.") from exc
-        proposal["id"] = identifier()
+        proposal["id"] = proposal_id
         with proposal_lock:
+            if latest_generation.get(schedule_id) != proposal_id:
+                raise HTTPException(409, "A newer generation superseded this request. Review the latest proposal.")
             # Keep only the latest preview for each Schedule; proposals are ephemeral.
             proposals[schedule_id] = (snapshot, deepcopy(proposal))
         return proposal

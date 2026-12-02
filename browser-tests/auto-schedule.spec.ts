@@ -118,3 +118,40 @@ test("preview is keyboard accessible on mobile and explains missing inputs", asy
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
 });
+
+test("a time-limited proposal explains its status and can still be applied", async ({
+  page,
+  request,
+  schedule,
+}) => {
+  await request.post(`/api/schedules/${schedule.id}/staff`, {
+    data: { name: "An", max_hours: 8 },
+  });
+  await request.post(`/api/schedules/${schedule.id}/demand/sample`);
+  await openSchedule(page, schedule.id);
+  await page.route(
+    `**/api/schedules/${schedule.id}/auto-schedule`,
+    async (route) => {
+      const response = await route.fetch();
+      const proposal = await response.json();
+      await route.fulfill({
+        response,
+        json: { ...proposal, status: "feasible", termination: "time_limit" },
+      });
+    },
+  );
+  await page
+    .getByRole("button", { name: "Auto-schedule", exact: true })
+    .click();
+  const preview = page.getByRole("dialog", { name: "Schedule proposal" });
+  await expect(preview.getByText(/optimality not proven/)).toBeVisible();
+  await expect(
+    preview.getByText("The solver reached its configured time limit."),
+  ).toBeVisible();
+  await preview.getByRole("button", { name: "Apply proposal" }).click();
+  await expect(preview).toBeHidden();
+  const applied = await (
+    await request.get(`/api/schedules/${schedule.id}`)
+  ).json();
+  expect(applied.assignments.length).toBeGreaterThan(0);
+});

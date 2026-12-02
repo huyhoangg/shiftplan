@@ -88,8 +88,11 @@ class CpSatOptimizer:
                       ('excess_hours', sum(excess_hours)),
                       ('utilization_range', spread), ('utilization_l1', sum(deviation))]
         incumbent = None
+        incumbent_values = None
         completed = []
-        for name, objective in objectives:
+        for objective_index, (name, objective) in enumerate(objectives):
+            if incumbent_values is not None:
+                model.add(objective <= incumbent_values[objective_index])
             model.minimize(objective)
             solver = cp_model.CpSolver()
             solver.parameters.num_search_workers = 8
@@ -101,9 +104,12 @@ class CpSatOptimizer:
                 solver.parameters.max_time_in_seconds = remaining
             status = solver.solve(model)
             if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-                incumbent = tuple(ProposedAssignment(person, shift, day)
-                                  for (person, day, shift), choice in choices.items()
-                                  if solver.value(choice))
+                candidate_values = tuple(solver.value(expression) for _, expression in objectives)
+                if incumbent_values is None or candidate_values <= incumbent_values:
+                    incumbent_values = candidate_values
+                    incumbent = tuple(ProposedAssignment(person, shift, day)
+                                      for (person, day, shift), choice in choices.items()
+                                      if solver.value(choice))
             if status != cp_model.OPTIMAL:
                 termination = {cp_model.MODEL_INVALID: 'model_invalid', cp_model.INFEASIBLE: 'infeasible',
                                cp_model.FEASIBLE: 'time_limit', cp_model.UNKNOWN: 'search_stopped'}[status]
