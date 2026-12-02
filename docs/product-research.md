@@ -20,4 +20,11 @@ These are vendor descriptions. The sources do not disclose a complete optimizati
 
 The current employee-by-week roster, per-person hours, separate demand view, and immediate validation/coverage feedback reflect the documented ideas above. The deliberate difference is to expose missing Staff-hours and Utilization separately rather than introduce an aggregate quality score; the throughput target is an explicit editable assumption rather than a forecasting claim.
 
-The visual palette, typography, and detailed layout were independently designed. Direct trial use, screen-by-screen comparison, and completed manager tasks in Deputy/Legion have not been established. The candidate explicitly deferred additional research and will add those findings separately. This remains a limitation for the complete assignment; it is not a blocker for the approved manual-product tickets. Further optimizer choices remain deferred to R&D.
+The visual palette, typography, and detailed layout were independently designed. Direct trial use, screen-by-screen comparison, and completed manager tasks in Deputy/Legion have not been established. The candidate explicitly deferred additional research and will add those findings separately. This remains a limitation for the complete assignment; it is not a blocker for the approved manual-product tickets. The first optimizer is now CP-SAT, using the separately agreed policies documented in [scheduler design](scheduler-design.md).
+
+
+## Evidence still needed for assignment section 2.8
+
+The candidate still needs to record findings for building a week, adding busy-Saturday cover, replacing an absent person, and checking weekly limits in Deputy and Legion. For each task, state the source or product version observed, the steps supported, useful interactions, friction, and the resulting Shiftplan decision. Record whether the observation came from a trial, help article, or demo video. The assignment permits documentation and demo sources when suitable trial access is unavailable.
+
+The existing notes establish adopted concepts and a deliberate difference. The task-specific observations remain outstanding. Candidate execution of the same tasks in Shiftplan should be recorded after the [walkthrough](walkthrough.md), together with any friction found and resolved.

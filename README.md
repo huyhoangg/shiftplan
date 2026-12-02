@@ -2,7 +2,7 @@
 
 A local staff-scheduling product built with React, TypeScript, FastAPI, and SQLite. Manage a weekly roster, import transaction demand, and inspect coverage and workload as you edit.
 
-The manual product is covered by [Spec #1](https://github.com/huyhoangg/shiftplan/issues/1). [Spec #8](https://github.com/huyhoangg/shiftplan/issues/8) adds CP-SAT automatic scheduling with preview and Apply. See the [manual acceptance evidence](docs/acceptance.md) and [demo walkthrough](docs/walkthrough.md). Additional product research and candidate interview rehearsal remain part of submission preparation.
+The manual product is covered by [Spec #1](https://github.com/huyhoangg/shiftplan/issues/1). [Spec #8](https://github.com/huyhoangg/shiftplan/issues/8) adds CP-SAT automatic scheduling with preview and Apply. See the [acceptance evidence](docs/acceptance.md) and [demo walkthrough](docs/walkthrough.md). Additional product research and candidate interview rehearsal remain part of submission preparation.
 
 ## Run locally
 
@@ -48,9 +48,11 @@ Roster changes are saved by the backend. Removing a person or shift removes its 
 - Multiple non-overlapping shifts in one day are allowed. A daily limit, rest rules, breaks, availability, and skills are not modeled in this milestone.
 - Weekly maximum hours and overlapping assignments are hard constraints. Manual assignment changes, shift-time edits, and lower weekly limits are rejected if they would invalidate the current roster. Rejections leave the previous data intact.
 - Demand shortfalls are warnings. Removing coverage or raising staffing requirements is allowed and immediately changes the displayed shortfall.
-- The provisional staffing target is **20 transactions per staff-hour**, adjustable per schedule. Each imported hour requires `max(1, ceil(transactions / target))` staff. This is a transparent demo assumption, not an empirically calibrated productivity claim; its final policy can be revisited with scheduler R&D.
+- The default staffing target is **20 transactions per staff-hour**, adjustable per Schedule. Each imported hour requires `max(1, ceil(transactions / target))` staff. Manual evaluation and CP-SAT use the same saved value. The manager explicitly controls target changes.
 - Imported rows define open hours and must be consecutive. The importer accepts UTF-8 with/without BOM, the supplied date-range preamble, weekday ordering variations, and whole-hour labels such as `7am` and `07:00`. Every hour must have all seven non-negative integer transaction counts. Invalid input does not replace existing demand.
 - Work outside imported open hours still counts toward weekly limits and staff-hours. For reporting, transactions and required staffing outside those hours are zero. Without any imported demand, transaction ratios and coverage are displayed as unavailable.
+
+The default 20 is a round starting assumption for demonstrating demand-based staffing. In the supplied CSV, the median hour has 27 transactions and therefore needs two people, while the peak of 64 needs four. Quiet open hours retain a minimum of one. This makes demand differences visible with a small team and leaves the target easy to explain and adjust. The CSV contains no measured service times, so store-specific validation against service expectations remains necessary. Keeping the target independent of the current team also lets managers compare shortages consistently as capacity changes.
 
 Coverage is `sum(min(assigned, required)) / sum(required)` across day/hour cells. Its shortfall is measured in missing staff-hours; extra coverage at one hour does not cancel a shortage at another.
 
@@ -82,7 +84,7 @@ For a demo, load the sample demand, add staff and weekly limits, and click **Aut
 
 ## Research: Deputy and Legion
 
-[Deputy's scheduling walkthrough](https://help.deputy.com/hc/en-au/articles/5824879633551-Try-a-Smart-Scheduling-exercise-with-our-sample-data) separates staffing requirements derived from demand, creation of shifts, and assignment of eligible people. Its [schedule overview](https://help.deputy.com/hc/en-au/articles/4688713423759-Schedule-overview) includes employee views and per-person totals. We adopt the employee-by-week roster, visible working-hour totals, and a separate demand view. The planned scheduler separation follows the same useful distinction between determining staffing needs and choosing people; the implementation keeps those responsibilities separate.
+[Deputy's scheduling walkthrough](https://help.deputy.com/hc/en-au/articles/5824879633551-Try-a-Smart-Scheduling-exercise-with-our-sample-data) separates staffing requirements derived from demand, creation of shifts, and assignment of eligible people. Its [schedule overview](https://help.deputy.com/hc/en-au/articles/4688713423759-Schedule-overview) includes employee views and per-person totals. We adopt the employee-by-week roster, visible working-hour totals, and a separate demand view. The scheduler keeps demand conversion separate from selecting Assignments.
 
 [Legion's labor optimization page](https://legion.co/products/labor-optimization/) also distinguishes labor planning from schedule generation. Its [automated scheduling datasheet](https://legion.co/resources/datasheets/automated-scheduling-datasheet/pdf/legion-automated-scheduling-datasheet-3/) describes edit warnings and schedule-quality dimensions such as coverage and compliance. We adopt immediate feedback on the consequences of manual changes and expose coverage and workload as separate measurements.
 
@@ -95,7 +97,7 @@ Our deliberate difference is to show concrete missing staff-hours and weekly uti
 npm run build
 ```
 
-The tests cover the provided CSV, malformed imports, zero denominators, the two ratio definitions, transactional cap/overlap rejection, reassignment, shift edits, schedule isolation, persistence, deletion, and concurrent attempts to exceed a weekly cap.
+The tests cover CSV normalization, ratios, manual editing, persistence, and CP-SAT generation. Scheduler checks include objective priority, normalized fairness, supported shift shapes, invalid optimizer output, stale or superseded previews, exact application, and manual edits after Apply. See [acceptance evidence](docs/acceptance.md) for the latest results and their scope.
 
 For the acceptance browser suite:
 
@@ -110,4 +112,4 @@ The original smoke script remains available as `npm run test:e2e` against an alr
 
 ## AI assistance
 
-AI assistance produced the initial manual product before the formal spec, then helped synthesize the spec/tickets and verify the existing implementation. Agent verification used real SQLite HTTP tests, Chromium workflows, a production build, and independent Standards/Spec reviews; review findings led to regressions and fixes for malformed CSV weekdays and keyboard focus after reassignment. The candidate chose Python, selected CP-SAT after a separate R&D pass, chose full-week replacement after preview, and retained ownership of additional Deputy/Legion research. AI implemented the scheduler integration and checked it through API/SQLite and browser workflows. Personal code review and interview rehearsal by the candidate are not claimed here; this note should be updated after those activities.
+AI assistance produced the initial manual product before the formal spec, then helped synthesize the spec/tickets and verify the existing implementation. Agent verification used real SQLite HTTP tests, Chromium workflows, a production build, and independent Standards/Spec reviews; review findings led to regression tests and fixes for malformed CSV weekdays, keyboard focus, superseded previews, and solver incumbent retention. The candidate chose Python, selected CP-SAT after a separate R&D pass, chose full-week replacement after preview, and retained ownership of additional Deputy/Legion research. AI implemented the scheduler integration and checked it through API/SQLite and browser workflows. Personal code review and interview rehearsal by the candidate are not claimed here; this note should be updated after those activities.

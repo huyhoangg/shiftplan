@@ -1,6 +1,6 @@
 # Scheduler and optimizer
 
-The scheduler uses a replaceable optimizer. OR-Tools CP-SAT is selected for the first implementation. This document records the confirmed product policies and proposes the interface and flow.
+The implemented scheduler uses OR-Tools CP-SAT behind a replaceable optimizer interface. This document records the product policies and the responsibilities used by the current implementation. Source acceptance requirements are in [Spec #8](https://github.com/huyhoangg/shiftplan/issues/8).
 
 ## Flow
 
@@ -20,13 +20,18 @@ Optimize objectives in this order, with each later objective preserving the earl
 1. Minimize the number of imported open hours with no assigned staff.
 2. Minimize weighted shortage staff-hours, using the R&D report's weight of one plus twice the hourly transactions divided by the largest hourly transaction count. When every count is zero, use a weight of one.
 3. Minimize excess staff-hours.
-4. Improve fairness using each Staff Member's assigned hours divided by their weekly maximum.
+4. Minimize the range of Staff Member Utilization, defined as assigned hours divided by weekly maximum.
+5. Minimize the sum of absolute Utilization deviations from the team mean.
 
 The optimizer may add an 8-hour shift to cover one missing staff-hour even if the other seven staff-hours are excess. Weekly hour limits and overlap restrictions remain hard constraints.
+
+CP-SAT represents Utilization at a precision of 0.0001. Positive fractional weekly maxima are supported; zero-limit Staff Members receive no work and are excluded from fairness divisions. Hours outside imported demand contribute to weekly limits and excess staffing.
 
 ## Demand target
 
 Use the Schedule's saved transactions-per-staff-hour target, editable by the manager. Each imported hour requires at least one Staff Member, including imported hours with zero transactions. Required staffing is the larger of one and the ceiling of transactions divided by the saved target. Capacity-calibrated target suggestions and target-free optimization are deferred.
+
+The default target rationale is documented in the [README](../README.md#current-business-rules-and-assumptions).
 
 ## Partial results
 
@@ -45,6 +50,16 @@ The result contains a proposed assignment plan and termination information. Cano
 
 The interface contract includes explicit termination information and failure handling. This milestone has no fixed solve deadline or response-time SLA. Measure actual generation duration and show loading feedback while solving. Execution settings belong at application composition. If an execution limit is introduced after measurement, the adapter may return its best available valid plan, clearly marked as time-limited; the normal validator and evaluator still run before it can be accepted. Unexpected failures leave the stored roster unchanged.
 
+## Preview lifecycle and application
+
+The backend keeps one ephemeral proposal per Schedule. Generation reads a consistent snapshot, releases the read transaction, and runs the optimizer outside a write transaction. A generation identity prevents a slower earlier request from replacing a newer preview.
+
+Apply accepts the server-issued proposal identity, acquires a write transaction, checks the current Schedule against the original snapshot, and validates the stored proposal again. It then replaces the Assignments atomically. A failed or stale application preserves the saved roster. Missing previews require regeneration. Applied rosters persist in SQLite, while previews expire when the backend restarts.
+
+## Execution and proof
+
+The default adapter runs without a solver deadline. The UI displays solve duration and optimization status. When an optional limit is configured at composition, all stages share it and retain the best known lexicographic proposal. A result is marked optimal only after all five objectives have been proven for the configured model and numeric precision.
+
 ## Responsibilities
 
 - **Scheduler module:** constructs the problem, calls the optimizer, validates its output, and evaluates the proposed plan. It performs no persistence.
@@ -57,10 +72,8 @@ Hard constraints must be encoded by each adapter as well as checked by the indep
 
 ## Verification
 
-Check the interface with small scheduling problems covering weekly limits, overlaps, insufficient capacity, fairness, and stable behavior where promised. Check that an intentionally invalid optimizer result is rejected without changing the stored roster, and that manual and generated versions of the same roster receive the same evaluation. Future adapters must satisfy the same business contract; they need not produce identical rosters or use identical search strategies.
+The API integration suite checks the interface with small scheduling problems covering weekly limits, overlaps, insufficient capacity, fairness, and stable behavior where promised. It also checks that an intentionally invalid optimizer result is rejected without changing the stored roster, and that manual and generated versions of the same roster receive the same evaluation. Future adapters must satisfy the same business contract; they need not produce identical rosters or use identical search strategies.
 
 ## Limits of replacement
 
 Replacing an algorithm for the same scheduling problem should only require a new adapter and its composition wiring. Changing the business problem—for example, introducing breaks, skills, or variable shift lengths—can require extending the problem model and every affected adapter. A common interface does not remove that work.
-
-OR-Tools CP-SAT is the first optimizer selected for implementation.
