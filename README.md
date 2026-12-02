@@ -2,7 +2,7 @@
 
 A local staff-scheduling product built with React, TypeScript, FastAPI, and SQLite. Manage a weekly roster, import transaction demand, and inspect coverage and workload as you edit.
 
-**Current milestone:** the manual scheduling product has been implemented and checked against [Spec #1](https://github.com/huyhoangg/shiftplan/issues/1). See the [acceptance evidence](docs/acceptance.md) and [demo walkthrough](docs/walkthrough.md). Automatic scheduling and optimizer selection are deliberately deferred for a separate R&D pass. This is not yet the complete take-home submission.
+The manual product is covered by [Spec #1](https://github.com/huyhoangg/shiftplan/issues/1). [Spec #8](https://github.com/huyhoangg/shiftplan/issues/8) adds CP-SAT automatic scheduling with preview and Apply. See the [manual acceptance evidence](docs/acceptance.md) and [demo walkthrough](docs/walkthrough.md). Additional product research and candidate interview rehearsal remain part of submission preparation.
 
 ## Run locally
 
@@ -36,6 +36,7 @@ On first start, the app creates `data/shiftplan.db` with eight people, morning/e
 - Assign a shift from an empty roster cell, or click an existing assignment to change its person, day, or shift, or remove it.
 - Upload a CSV, load the supplied sample, adjust the staffing target, and inspect hourly demand and coverage.
 - Review per-person utilization, daily totals, weekly totals, and the two distinct transaction/staff-hour ratios.
+- Generate a complete weekly proposal with **Auto-schedule**, review its coverage and workload, then choose **Apply proposal** or **Cancel**.
 - Export assignments as a CSV.
 
 Roster changes are saved by the backend. Removing a person or shift removes its associated assignments, with confirmation. Clearing a roster preserves people, demand, and shift definitions. Schedules do not share those records.
@@ -55,25 +56,33 @@ Coverage is `sum(min(assigned, required)) / sum(required)` across day/hour cells
 
 The **overall ratio** is total imported transactions divided by total scheduled staff-hours. The **mean hourly ratio** is the unweighted arithmetic mean of `transactions / assigned staff` over staffed day/hour cells. Unstaffed cells are excluded from that mean, and zero denominators yield no ratio. Utilization is assigned hours divided by the person's weekly maximum.
 
-## Code layout and scheduler follow-up
+## Code layout and automatic scheduling
 
 ```text
 src/                  React product screens and HTTP client
 backend/app.py        HTTP routes and transaction orchestration
 backend/db.py         SQLite persistence and demo fixture
 backend/domain.py     Pure shared roster validation and evaluation
+backend/scheduler.py  Immutable scheduling problem, optimizer interface, validation
+backend/cp_sat.py     OR-Tools CP-SAT adapter
 backend/csv_import.py CSV normalization and diagnostics
 tests/                Domain, import, and API integration checks
 docs/                 Design discussion, ADRs, and product research
 ```
 
-The product has no dependency on an optimizer. A later scheduler can construct a plain Python problem, call a replaceable optimizer, pass its proposal through the existing validator and evaluator, and then persist it. See [scheduler design](docs/scheduler-design.md). The optimizer interface is a design proposal, not an implemented extension mechanism. There is no automatic scheduling endpoint or Generate action in the current milestone.
+The scheduler builds immutable plain Python inputs from the saved target and calls an injected optimizer. CP-SAT selects whole shifts while respecting weekly limits and overlaps. Shared validation checks every proposal, and the existing evaluator calculates all preview and saved-roster summaries. See [scheduler design](docs/scheduler-design.md).
 
-Remaining work for the full assignment: settle scheduling policies and objectives; implement and test the first optimizer adapter; connect automatic generation to the roster; finalize generation/replacement UX; and prepare the submission and live walkthrough.
+The objective order is lexicographic: minimize unstaffed open hours, weighted shortage, excess staff-hours, utilization range, then utilization L1 deviation. A higher-priority result is fixed before optimizing the next objective. Peak weights use exact integer scaling of `1 + 2 × transactions / peak`. Fairness uses utilization rounded to 0.0001, including fractional weekly maxima and excluding zero-limit staff. Entire shift durations count, including hours outside imported demand. Existing manual assignments can be replaced during generation.
+
+Generation leaves the saved roster intact. Apply saves the exact reviewed assignments atomically after checking the original snapshot and validating the roster again. Any intervening changes require a new proposal. The backend holds one ephemeral preview per Schedule, so generating again replaces the previous preview and restarting the backend requires regeneration. Saved assignments persist normally.
+
+There is no default solver time limit or response-time guarantee. The preview shows actual solve time and whether all five objectives were proven optimal. A valid proposal with shortages or unproven optimality can be applied. Optional execution limits belong to adapter composition and retain the best valid incumbent. Missing prerequisites and solver failures produce actionable errors.
+
+For a demo, load the sample demand, add staff and weekly limits, and click **Auto-schedule**. Review the proposed week and select a weekday in **Hourly coverage**. Choose **Cancel** to keep the existing roster or **Apply proposal** to replace it, then adjust individual assignments normally.
 
 ## Research: Deputy and Legion
 
-[Deputy's scheduling walkthrough](https://help.deputy.com/hc/en-au/articles/5824879633551-Try-a-Smart-Scheduling-exercise-with-our-sample-data) separates staffing requirements derived from demand, creation of shifts, and assignment of eligible people. Its [schedule overview](https://help.deputy.com/hc/en-au/articles/4688713423759-Schedule-overview) includes employee views and per-person totals. We adopt the employee-by-week roster, visible working-hour totals, and a separate demand view. The planned scheduler separation follows the same useful distinction between determining staffing needs and choosing people; the automatic steps remain deferred.
+[Deputy's scheduling walkthrough](https://help.deputy.com/hc/en-au/articles/5824879633551-Try-a-Smart-Scheduling-exercise-with-our-sample-data) separates staffing requirements derived from demand, creation of shifts, and assignment of eligible people. Its [schedule overview](https://help.deputy.com/hc/en-au/articles/4688713423759-Schedule-overview) includes employee views and per-person totals. We adopt the employee-by-week roster, visible working-hour totals, and a separate demand view. The planned scheduler separation follows the same useful distinction between determining staffing needs and choosing people; the implementation keeps those responsibilities separate.
 
 [Legion's labor optimization page](https://legion.co/products/labor-optimization/) also distinguishes labor planning from schedule generation. Its [automated scheduling datasheet](https://legion.co/resources/datasheets/automated-scheduling-datasheet/pdf/legion-automated-scheduling-datasheet-3/) describes edit warnings and schedule-quality dimensions such as coverage and compliance. We adopt immediate feedback on the consequences of manual changes and expose coverage and workload as separate measurements.
 
@@ -101,4 +110,4 @@ The original smoke script remains available as `npm run test:e2e` against an alr
 
 ## AI assistance
 
-AI assistance produced the initial manual product before the formal spec, then helped synthesize the spec/tickets and verify the existing implementation. Agent verification used real SQLite HTTP tests, Chromium workflows, a production build, and independent Standards/Spec reviews; review findings led to regressions and fixes for malformed CSV weekdays and keyboard focus after reassignment. The candidate chose Python over a client-only implementation, deferred optimizer work, and retained ownership of additional Deputy/Legion research. Personal code review and interview rehearsal by the candidate are not claimed here; this note should be updated after those activities.
+AI assistance produced the initial manual product before the formal spec, then helped synthesize the spec/tickets and verify the existing implementation. Agent verification used real SQLite HTTP tests, Chromium workflows, a production build, and independent Standards/Spec reviews; review findings led to regressions and fixes for malformed CSV weekdays and keyboard focus after reassignment. The candidate chose Python, selected CP-SAT after a separate R&D pass, chose full-week replacement after preview, and retained ownership of additional Deputy/Legion research. AI implemented the scheduler integration and checked it through API/SQLite and browser workflows. Personal code review and interview rehearsal by the candidate are not claimed here; this note should be updated after those activities.

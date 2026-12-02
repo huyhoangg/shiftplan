@@ -16,15 +16,20 @@ This document records confirmed answers from the design interview. The candidate
 - Python owns CSV import, scheduling, constraint validation, and summary calculations.
 - See [the backend decision](adr/0001-python-backend.md) for the reason.
 - Keep the scheduler separate and allow replacing its optimizer through a domain interface; optimizer code must not own HTTP or persistence. See [the architectural decision](adr/0002-replaceable-optimizer.md) and [the proposed flow](scheduler-design.md).
-- Current milestone: manual roster product, including shared pure validation and evaluation. Automatic generation is deferred; no initial heuristic or solver has been chosen.
+- The manual roster provides shared validation and evaluation. The next milestone uses OR-Tools CP-SAT to propose a full weekly roster for manager review and application.
 
 ## Scheduling priorities
 
 - First address demand coverage; then balance each employee's assigned hours as a proportion of their weekly maximum.
+- Reducing demand shortages takes priority over reducing excess staffing. An additional 8-hour shift may be selected to cover one missing staff-hour even when it adds seven excess staff-hours.
+- Among rosters with equal coverage objective values, minimize excess staffing before improving utilization fairness.
 - For example, 16/20 hours and 32/40 hours are equally utilized.
 - Avoid zero or near-zero assignments while others are full when a valid redistribution exists.
 - Do not create unnecessary work merely to fill weekly limits.
-- The exact algorithm, staffing conversion, shift restrictions, and infeasibility reporting remain to be settled.
+- Use the Schedule's saved, manager-editable transactions-per-staff-hour target. Capacity-calibrated target suggestions and target-free optimization are deferred.
+- First minimize imported open hours with no staff, then minimize shortage weighted by transaction counts as proposed in the R&D report. Reduce excess staffing next, followed by utilization fairness.
+- Managers may apply valid proposals with shortages or a time limit. Show remaining shortages and clearly identify results whose optimality has not been proven. A solve with no valid proposal preserves the saved roster and reports its failure.
+- Automatic scheduling has no fixed solve deadline or response-time SLA for this milestone. Measure generation duration on the sample workflow and provide loading feedback. Execution tuning can follow measured behavior.
 
 ## Manual edits
 

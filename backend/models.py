@@ -34,3 +34,7 @@ class AssignmentInput(InputModel):
     staff_id: str
     shift_id: str
     weekday: int = Field(ge=0, le=6, strict=True)
+
+
+class ProposalInput(InputModel):
+    proposal_id: str = Field(pattern=r"^[0-9a-f]{32}$")

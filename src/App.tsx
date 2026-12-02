@@ -19,6 +19,7 @@ import {
 import { json, request } from "./api";
 import { Empty, ErrorMessage, Modal } from "./components";
 import { Roster } from "./Roster";
+import { AutoScheduler } from "./AutoScheduler";
 import { Team } from "./Team";
 import { Demand } from "./Demand";
 import { Insights } from "./Insights";
@@ -455,6 +456,7 @@ export default function App() {
             <>
               {page === "roster" && (
                 <Roster
+                  schedulerAction={<AutoScheduler key={schedule.id} schedule={schedule} busy={busy} onApplied={setSchedule} />}
                   schedule={schedule}
                   busy={busy}
                   onAssign={(person, day, value) =>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ArrowDownToLine,
   CalendarDays,
@@ -27,6 +27,7 @@ import {
 type Props = {
   schedule: Schedule;
   busy: boolean;
+  schedulerAction?: ReactNode;
   onAssign: (person?: string, day?: number, value?: Assignment) => void;
   onStaff: (person?: Staff) => void;
   onDemand: () => void;
@@ -36,6 +37,7 @@ type Props = {
 export function Roster({
   schedule,
   busy,
+  schedulerAction,
   onAssign,
   onStaff,
   onDemand,
@@ -96,6 +98,7 @@ export function Roster({
           <p>A clear view of your team’s week. Every shift, in balance.</p>
         </div>
         <div className="heading-actions">
+          {schedulerAction}
           <button
             className="button secondary"
             onClick={exportRoster}

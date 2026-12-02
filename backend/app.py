@@ -1,4 +1,8 @@
 import os
+import hashlib
+import json
+from copy import deepcopy
+from threading import Lock
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -9,10 +13,12 @@ from fastapi.staticfiles import StaticFiles
 from .csv_import import ImportProblem, parse_demand
 from .db import ROOT, connect, create_schedule, identifier, initialize, read_schedule, replace_demand
 from .domain import RosterProblem, evaluate_roster, validate_roster
-from .models import AssignmentInput, ScheduleInput, ShiftInput, StaffInput
+from .models import AssignmentInput, ScheduleInput, ShiftInput, StaffInput, ProposalInput
+from .scheduler import SchedulingFailure, generate_proposal
+from .cp_sat import CpSatOptimizer
 
 
-def create_app(database_path: str | None = None, seed: bool = True) -> FastAPI:
+def create_app(database_path: str | None = None, seed: bool = True, optimizer=None) -> FastAPI:
     database_path = database_path or os.environ.get("SHIFTPLAN_DB", str(ROOT / "data" / "shiftplan.db"))
 
     @asynccontextmanager
@@ -21,6 +27,13 @@ def create_app(database_path: str | None = None, seed: bool = True) -> FastAPI:
         yield
 
     app = FastAPI(title="Shiftplan", version="0.1.0", lifespan=lifespan)
+    app.state.optimizer = optimizer if optimizer is not None else CpSatOptimizer()
+    proposals = {}
+    proposal_lock = Lock()
+
+    def fingerprint(value):
+        return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
 
     def connection():
         with connect(database_path) as db:
@@ -191,6 +204,47 @@ def create_app(database_path: str | None = None, seed: bool = True) -> FastAPI:
         parsed = parse_demand((ROOT / "sample_transaction_interview.csv").read_bytes())
         schedule(db, schedule_id, editing=True)
         replace_demand(db, schedule_id, parsed)
+        return response(db, schedule_id)
+
+    @app.post("/api/schedules/{schedule_id}/auto-schedule")
+    def auto_schedule(schedule_id: str, db=DB):
+        # One consistent snapshot across the schedule and its owned tables.
+        db.execute("BEGIN")
+        value = schedule(db, schedule_id)
+        snapshot = fingerprint(value)
+        db.rollback()
+        try:
+            proposal = generate_proposal(value, app.state.optimizer)
+        except SchedulingFailure as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(503, "Auto-schedule could not complete. Try again. Your saved roster was preserved.") from exc
+        proposal["id"] = identifier()
+        with proposal_lock:
+            # Keep only the latest preview for each Schedule; proposals are ephemeral.
+            proposals[schedule_id] = (snapshot, deepcopy(proposal))
+        return proposal
+
+    @app.post("/api/schedules/{schedule_id}/auto-schedule/apply")
+    def apply_proposal(schedule_id: str, payload: ProposalInput, db=DB):
+        value = schedule(db, schedule_id, editing=True)
+        with proposal_lock:
+            stored = proposals.get(schedule_id)
+            if stored is None or stored[1]["id"] != payload.proposal_id:
+                raise HTTPException(409, "This preview is no longer available. Generate a new proposal.")
+            snapshot, proposal = stored
+        if fingerprint(value) != snapshot:
+            raise HTTPException(409, "The schedule changed after generation. Generate a new proposal before applying.")
+        assignments = proposal["schedule"]["assignments"]
+        validate_roster(value["staff"], value["shifts"], assignments)
+        db.execute("DELETE FROM assignments WHERE schedule_id=?", (schedule_id,))
+        db.executemany("INSERT INTO assignments VALUES (?, ?, ?, ?, ?)",
+                       [(a["id"], schedule_id, a["staff_id"], a["shift_id"], a["weekday"]) for a in assignments])
+        # Commit before acknowledging Apply; keep the proposal available if commit fails.
+        db.commit()
+        with proposal_lock:
+            if proposals.get(schedule_id) == stored:
+                proposals.pop(schedule_id)
         return response(db, schedule_id)
 
     if (ROOT / "dist").is_dir():
